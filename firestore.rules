@@ -1,0 +1,352 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidServerTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidMemberUids(uids) {
+      return uids is list &&
+             uids.size() >= 1 &&
+             uids.size() <= 50 &&
+             uids[0] is string &&
+             uids[0].size() >= 1 &&
+             uids[0].size() <= 128;
+    }
+
+    function isValidRole(role) {
+      return role in [
+        'SATPAM',
+        'GENERAL_AFFAIR',
+        'HR',
+        'CUSTOMER_CARE',
+        'ASRAMA',
+        'MANAJEMEN',
+        'KEPALA_SEKOLAH',
+        'ADMIN_KEUANGAN'
+      ];
+    }
+
+    function isValidSchoolLevels(levels) {
+      return levels is list &&
+             levels.size() <= 4 &&
+             levels.hasOnly(['PAUD', 'SD', 'SMP', 'SMA']);
+    }
+
+    // --- Entity Validators ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() <= 120 &&
+             data.whatsappNumber is string && data.whatsappNumber.size() <= 25 &&
+             data.gaHeadEmail is string && data.gaHeadEmail.size() <= 120 &&
+             data.waGroupInviteUrl is string && data.waGroupInviteUrl.size() <= 200 &&
+             isValidRole(data.activeRole) &&
+             isValidSchoolLevels(data.assignedLevels);
+    }
+
+    function isValidPatrolLog(data) {
+      return data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.checkpointCode is string && data.checkpointCode.size() >= 1 && data.checkpointCode.size() <= 60 &&
+             data.checkpointName is string && data.checkpointName.size() >= 1 && data.checkpointName.size() <= 100 &&
+             data.status in ['AMAN_TERKENDALI', 'ADA_CATATAN'] &&
+             data.chronology is string && data.chronology.size() <= 1000 &&
+             (data.status == 'AMAN_TERKENDALI' || data.chronology.size() >= 3) &&
+             (!('photoBase64' in data) || (data.photoBase64 is string && data.photoBase64.size() <= 300000)) &&
+             data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 80 &&
+             data.reporterWa is string && data.reporterWa.size() <= 25 &&
+             data.gaEmailTarget is string && data.gaEmailTarget.size() <= 120 &&
+             data.emailDispatched is bool;
+    }
+
+    function isValidPackageRecord(data) {
+      return data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.senderFrom is string && data.senderFrom.size() >= 1 && data.senderFrom.size() <= 120 &&
+             data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 120 &&
+             data.recipientWa is string && data.recipientWa.size() <= 25 &&
+             data.waNotificationMode in ['OWNER_AND_GROUP', 'GROUP_ONLY'] &&
+             data.status in ['DI_POS_SATPAM', 'SUDAH_DIAMBIL'] &&
+             data.pickedUpBy is string && data.pickedUpBy.size() <= 120 &&
+             (data.status == 'DI_POS_SATPAM' || data.pickedUpBy.size() >= 2) &&
+             (!('handoverPhotoBase64' in data) || (data.handoverPhotoBase64 is string && data.handoverPhotoBase64.size() <= 300000)) &&
+             data.recordedByRole is string && data.recordedByRole.size() >= 1 && data.recordedByRole.size() <= 40 &&
+             (!('pickedUpAt' in data) || isValidServerTimestamp(data.pickedUpAt));
+    }
+
+    function isValidGuestLog(data) {
+      return data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 120 &&
+             data.vehicleInfo is string && data.vehicleInfo.size() <= 80 &&
+             data.originFrom is string && data.originFrom.size() >= 1 && data.originFrom.size() <= 150 &&
+             data.purposeCategory in ['A_BOS', 'B_SURVEY_INFO', 'C_KERJASAMA', 'D_KEPSEK_PEMBAYARAN', 'E_MANAJEMEN_SMART'] &&
+             isValidSchoolLevels(data.schoolLevels) &&
+             (data.purposeCategory == 'E_MANAJEMEN_SMART' || data.schoolLevels.size() >= 1) &&
+             data.purposeDetail is string && data.purposeDetail.size() >= 1 && data.purposeDetail.size() <= 500 &&
+             data.importantGuest is bool &&
+             data.visitDateMillis is int && data.visitDateMillis >= 0 &&
+             data.recordedByRole is string && data.recordedByRole.size() >= 1 && data.recordedByRole.size() <= 40 &&
+             data.targetRoles is list && data.targetRoles.size() >= 1 && data.targetRoles.size() <= 10 &&
+             data.targetRoles[0] is string &&
+             data.ccRoles is list && data.ccRoles.size() <= 10 &&
+             (data.ccRoles.size() == 0 || data.ccRoles[0] is string);
+    }
+
+    function isValidEmployeeLog(data) {
+      return data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 120 &&
+             data.direction in ['MASUK', 'KELUAR'] &&
+             data.eventTimeText is string && data.eventTimeText.size() >= 1 && data.eventTimeText.size() <= 30 &&
+             data.eventTimeMillis is int && data.eventTimeMillis >= 0 &&
+             data.notes is string && data.notes.size() <= 300 &&
+             data.recordedByRole is string && data.recordedByRole.size() >= 1 && data.recordedByRole.size() <= 40;
+    }
+
+    function isValidStakeholderNotification(data) {
+      return data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.sourceType in ['PATROL', 'PACKAGE', 'GUEST', 'EMPLOYEE'] &&
+             data.sourceId is string && data.sourceId.size() >= 1 && data.sourceId.size() <= 128 &&
+             data.targetRoles is list && data.targetRoles.size() >= 1 && data.targetRoles.size() <= 10 &&
+             data.targetRoles[0] is string &&
+             data.ccRoles is list && data.ccRoles.size() <= 10 &&
+             (data.ccRoles.size() == 0 || data.ccRoles[0] is string) &&
+             isValidSchoolLevels(data.targetLevels) &&
+             data.channel in ['EMAIL_GA', 'WHATSAPP_OWNER_AND_GROUP', 'WHATSAPP_GROUP', 'IN_APP_ALERT'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 1000 &&
+             data.recipientContact is string && data.recipientContact.size() <= 120 &&
+             data.acknowledged is bool;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'email', 'whatsappNumber',
+                         'gaHeadEmail', 'waGroupInviteUrl', 'activeRole',
+                         'assignedLevels', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'whatsappNumber',
+                         'gaHeadEmail', 'waGroupInviteUrl', 'activeRole',
+                         'assignedLevels', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'whatsappNumber', 'gaHeadEmail',
+                         'waGroupInviteUrl', 'activeRole', 'assignedLevels', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /patrol_logs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(logId) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll([
+                         'createdByUid', 'memberUids', 'checkpointCode', 'checkpointName',
+                         'status', 'chronology', 'reporterName', 'reporterWa',
+                         'gaEmailTarget', 'emailDispatched', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'createdByUid', 'memberUids', 'checkpointCode', 'checkpointName',
+                         'status', 'chronology', 'photoBase64', 'reporterName', 'reporterWa',
+                         'gaEmailTarget', 'emailDispatched', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       isValidPatrolLog(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(logId) &&
+                       isValidPatrolLog(incoming()) &&
+                       request.auth.uid in existing().memberUids &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['emailDispatched', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(logId) && existing().createdByUid == request.auth.uid;
+    }
+
+    match /packages/{packageId} {
+      allow get: if isSignedIn() && isValidId(packageId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(packageId) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().status == 'DI_POS_SATPAM' &&
+                       incoming().keys().hasAll([
+                         'createdByUid', 'memberUids', 'senderFrom', 'recipientName',
+                         'recipientWa', 'waNotificationMode', 'status', 'pickedUpBy',
+                         'recordedByRole', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'createdByUid', 'memberUids', 'senderFrom', 'recipientName',
+                         'recipientWa', 'waNotificationMode', 'status', 'pickedUpBy',
+                         'handoverPhotoBase64', 'recordedByRole', 'pickedUpAt',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       isValidPackageRecord(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(packageId) &&
+                       isValidPackageRecord(incoming()) &&
+                       request.auth.uid in existing().memberUids &&
+                       existing().status == 'DI_POS_SATPAM' &&
+                       incoming().status == 'SUDAH_DIAMBIL' &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'status', 'pickedUpBy', 'handoverPhotoBase64', 'pickedUpAt', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(packageId) && existing().createdByUid == request.auth.uid;
+    }
+
+    match /guest_logs/{guestId} {
+      allow get: if isSignedIn() && isValidId(guestId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(guestId) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll([
+                         'createdByUid', 'memberUids', 'guestName', 'vehicleInfo',
+                         'originFrom', 'purposeCategory', 'schoolLevels', 'purposeDetail',
+                         'importantGuest', 'visitDateMillis', 'recordedByRole',
+                         'targetRoles', 'ccRoles', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'createdByUid', 'memberUids', 'guestName', 'vehicleInfo',
+                         'originFrom', 'purposeCategory', 'schoolLevels', 'purposeDetail',
+                         'importantGuest', 'visitDateMillis', 'recordedByRole',
+                         'targetRoles', 'ccRoles', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       isValidGuestLog(incoming());
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(guestId) && existing().createdByUid == request.auth.uid;
+    }
+
+    match /employee_logs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(logId) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll([
+                         'createdByUid', 'memberUids', 'employeeName', 'direction',
+                         'eventTimeText', 'eventTimeMillis', 'notes', 'recordedByRole',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'createdByUid', 'memberUids', 'employeeName', 'direction',
+                         'eventTimeText', 'eventTimeMillis', 'notes', 'recordedByRole',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       isValidEmployeeLog(incoming());
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(logId) && existing().createdByUid == request.auth.uid;
+    }
+
+    match /stakeholder_notifications/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(notifId) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().acknowledged == false &&
+                       incoming().keys().hasAll([
+                         'createdByUid', 'memberUids', 'sourceType', 'sourceId',
+                         'targetRoles', 'ccRoles', 'targetLevels', 'channel',
+                         'title', 'message', 'recipientContact', 'acknowledged',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'createdByUid', 'memberUids', 'sourceType', 'sourceId',
+                         'targetRoles', 'ccRoles', 'targetLevels', 'channel',
+                         'title', 'message', 'recipientContact', 'acknowledged',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       isValidStakeholderNotification(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(notifId) &&
+                       isValidStakeholderNotification(incoming()) &&
+                       request.auth.uid in existing().memberUids &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['acknowledged', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(notifId) && existing().createdByUid == request.auth.uid;
+    }
+  }
+}

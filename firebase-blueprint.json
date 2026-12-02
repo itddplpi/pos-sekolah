@@ -1,0 +1,161 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna sekolah dan pengaturan integrasi pos satpam.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID pemilik profil." },
+        "displayName": { "type": "string", "description": "Nama lengkap petugas atau stakeholder." },
+        "email": { "type": "string", "description": "Email Google akun pengguna." },
+        "whatsappNumber": { "type": "string", "description": "Nomor WhatsApp satpam atau petugas yang tersinkron." },
+        "gaHeadEmail": { "type": "string", "description": "Alamat email Kepala General Affair (GA)." },
+        "waGroupInviteUrl": { "type": "string", "description": "Tautan atau ID grup WhatsApp notifikasi sekolah." },
+        "activeRole": {
+          "type": "string",
+          "enum": ["SATPAM", "GENERAL_AFFAIR", "HR", "CUSTOMER_CARE", "ASRAMA", "MANAJEMEN", "KEPALA_SEKOLAH", "ADMIN_KEUANGAN"],
+          "description": "Peran aktif stakeholder di aplikasi."
+        },
+        "assignedLevels": { "type": "array", "description": "Daftar jenjang sekolah untuk Kepala Sekolah (PAUD, SD, SMP, SMA)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Waktu pembuatan server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Waktu pembaruan server timestamp." }
+      },
+      "required": ["userId", "displayName", "email", "whatsappNumber", "gaHeadEmail", "waGroupInviteUrl", "activeRole", "assignedLevels", "createdAt", "updatedAt"]
+    },
+    "PatrolLog": {
+      "title": "PatrolLog",
+      "description": "Laporan patroli satpam berbasis scan QR titik lokasi sekolah.",
+      "type": "object",
+      "properties": {
+        "createdByUid": { "type": "string", "description": "UID satpam pelapor." },
+        "memberUids": { "type": "array", "description": "UID stakeholder yang berhak memantau." },
+        "checkpointCode": { "type": "string", "description": "Kode QR titik lokasi." },
+        "checkpointName": { "type": "string", "description": "Nama lokasi titik patroli." },
+        "status": { "type": "string", "enum": ["AMAN_TERKENDALI", "ADA_CATATAN"], "description": "Status kondisi lokasi." },
+        "chronology": { "type": "string", "description": "Deskripsi kronologi jika ada catatan." },
+        "photoBase64": { "type": "string", "description": "Lampiran foto bukti lapangan terkompresi (opsional, khusus ada catatan)." },
+        "reporterName": { "type": "string", "description": "Nama satpam pelapor." },
+        "reporterWa": { "type": "string", "description": "Nomor WA satpam pelapor." },
+        "gaEmailTarget": { "type": "string", "description": "Email tujuan Kepala GA." },
+        "emailDispatched": { "type": "boolean", "description": "Status pengiriman notifikasi email Kepala GA." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembuatan." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembaruan." }
+      },
+      "required": ["createdByUid", "memberUids", "checkpointCode", "checkpointName", "status", "chronology", "reporterName", "reporterWa", "gaEmailTarget", "emailDispatched", "createdAt", "updatedAt"]
+    },
+    "PackageRecord": {
+      "title": "PackageRecord",
+      "description": "Pencatatan dan tracking status paket di pos satpam.",
+      "type": "object",
+      "properties": {
+        "createdByUid": { "type": "string", "description": "UID pencatat." },
+        "memberUids": { "type": "array", "description": "UID stakeholder sekolah." },
+        "senderFrom": { "type": "string", "description": "Asal pengirim/kurir paket." },
+        "recipientName": { "type": "string", "description": "Nama penerima tujuan paket." },
+        "recipientWa": { "type": "string", "description": "Nomor WhatsApp pemilik paket (opsional)." },
+        "waNotificationMode": { "type": "string", "enum": ["OWNER_AND_GROUP", "GROUP_ONLY"], "description": "Target pengiriman notifikasi WA." },
+        "status": { "type": "string", "enum": ["DI_POS_SATPAM", "SUDAH_DIAMBIL"], "description": "Status tracking paket." },
+        "pickedUpBy": { "type": "string", "description": "Nama pengambil paket saat serah terima." },
+        "handoverPhotoBase64": { "type": "string", "description": "Foto opsional serah terima paket." },
+        "recordedByRole": { "type": "string", "description": "Peran petugas pencatat." },
+        "pickedUpAt": { "type": "string", "format": "date-time", "description": "Server timestamp pengambilan paket." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembuatan." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembaruan." }
+      },
+      "required": ["createdByUid", "memberUids", "senderFrom", "recipientName", "recipientWa", "waNotificationMode", "status", "pickedUpBy", "recordedByRole", "createdAt", "updatedAt"]
+    },
+    "GuestLog": {
+      "title": "GuestLog",
+      "description": "Pencatatan kedatangan dan keperluan tamu/visitor/kendaraan.",
+      "type": "object",
+      "properties": {
+        "createdByUid": { "type": "string", "description": "UID pencatat." },
+        "memberUids": { "type": "array", "description": "UID stakeholder sekolah." },
+        "guestName": { "type": "string", "description": "Nama tamu atau visitor." },
+        "vehicleInfo": { "type": "string", "description": "Info kendaraan atau nomor polisi (opsional)." },
+        "originFrom": { "type": "string", "description": "Asal instansi atau alamat tamu." },
+        "purposeCategory": {
+          "type": "string",
+          "enum": ["A_BOS", "B_SURVEY_INFO", "C_KERJASAMA", "D_KEPSEK_PEMBAYARAN", "E_MANAJEMEN_SMART"],
+          "description": "Kategori tujuan tamu A-E."
+        },
+        "schoolLevels": { "type": "array", "description": "Jenjang tujuan (PAUD, SD, SMP, SMA)." },
+        "purposeDetail": { "type": "string", "description": "Keterangan keperluan tamu." },
+        "importantGuest": { "type": "boolean", "description": "Menandai tamu penting untuk notifikasi WA Grup." },
+        "visitDateMillis": { "type": "integer", "description": "Waktu dan tanggal kunjungan dalam epoch milidetik." },
+        "recordedByRole": { "type": "string", "description": "Peran penginput (Satpam/Customer Care/GA)." },
+        "targetRoles": { "type": "array", "description": "Daftar peran tujuan utama notifikasi." },
+        "ccRoles": { "type": "array", "description": "Daftar peran tembusan (CC) notifikasi." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembuatan." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembaruan." }
+      },
+      "required": ["createdByUid", "memberUids", "guestName", "vehicleInfo", "originFrom", "purposeCategory", "schoolLevels", "purposeDetail", "importantGuest", "visitDateMillis", "recordedByRole", "targetRoles", "ccRoles", "createdAt", "updatedAt"]
+    },
+    "EmployeeLog": {
+      "title": "EmployeeLog",
+      "description": "Pencatatan keluar-masuk karyawan sekolah di pos satpam.",
+      "type": "object",
+      "properties": {
+        "createdByUid": { "type": "string", "description": "UID pencatat." },
+        "memberUids": { "type": "array", "description": "UID stakeholder sekolah." },
+        "employeeName": { "type": "string", "description": "Nama karyawan." },
+        "direction": { "type": "string", "enum": ["MASUK", "KELUAR"], "description": "Arah keluar atau masuk." },
+        "eventTimeText": { "type": "string", "description": "Jam kejadian format HH:mm." },
+        "eventTimeMillis": { "type": "integer", "description": "Timestamp kejadian dalam epoch milidetik." },
+        "notes": { "type": "string", "description": "Catatan tambahan opsional." },
+        "recordedByRole": { "type": "string", "description": "Peran petugas pencatat." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembuatan." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembaruan." }
+      },
+      "required": ["createdByUid", "memberUids", "employeeName", "direction", "eventTimeText", "eventTimeMillis", "notes", "recordedByRole", "createdAt", "updatedAt"]
+    },
+    "StakeholderNotification": {
+      "title": "StakeholderNotification",
+      "description": "Log notifikasi otomatis real-time yang dirutekan ke stakeholder terkait.",
+      "type": "object",
+      "properties": {
+        "createdByUid": { "type": "string", "description": "UID pembuat notifikasi." },
+        "memberUids": { "type": "array", "description": "UID stakeholder sekolah." },
+        "sourceType": { "type": "string", "enum": ["PATROL", "PACKAGE", "GUEST", "EMPLOYEE"], "description": "Jenis sumber laporan." },
+        "sourceId": { "type": "string", "description": "ID dokumen sumber." },
+        "targetRoles": { "type": "array", "description": "Peran penerima utama." },
+        "ccRoles": { "type": "array", "description": "Peran penerima tembusan (CC)." },
+        "targetLevels": { "type": "array", "description": "Jenjang terkait (PAUD/SD/SMP/SMA)." },
+        "channel": { "type": "string", "enum": ["EMAIL_GA", "WHATSAPP_OWNER_AND_GROUP", "WHATSAPP_GROUP", "IN_APP_ALERT"], "description": "Kanal pengiriman notifikasi." },
+        "title": { "type": "string", "description": "Judul ringkas notifikasi." },
+        "message": { "type": "string", "description": "Isi pesan notifikasi." },
+        "recipientContact": { "type": "string", "description": "Kontak tujuan WA/Email." },
+        "acknowledged": { "type": "boolean", "description": "Status sudah dibaca/ditindaklanjuti." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembuatan." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp pembaruan." }
+      },
+      "required": ["createdByUid", "memberUids", "sourceType", "sourceId", "targetRoles", "ccRoles", "targetLevels", "channel", "title", "message", "recipientContact", "acknowledged", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil pengguna sekolah dan pengaturan nomor WA satpam / email Kepala GA."
+    },
+    "/patrol_logs/{logId}": {
+      "schema": { "$ref": "#/entities/PatrolLog" },
+      "description": "Log laporan patroli QR satpam."
+    },
+    "/packages/{packageId}": {
+      "schema": { "$ref": "#/entities/PackageRecord" },
+      "description": "Log penerimaan dan tracking serah terima paket."
+    },
+    "/guest_logs/{guestId}": {
+      "schema": { "$ref": "#/entities/GuestLog" },
+      "description": "Log keluar-masuk tamu dan visitor."
+    },
+    "/employee_logs/{logId}": {
+      "schema": { "$ref": "#/entities/EmployeeLog" },
+      "description": "Log keluar-masuk karyawan sekolah."
+    },
+    "/stakeholder_notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/StakeholderNotification" },
+      "description": "Notifikasi real-time terarah ke stakeholder sekolah."
+    }
+  }
+}

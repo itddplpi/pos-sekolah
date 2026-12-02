@@ -1,0 +1,6 @@
+{
+  "name": "Pos Sekolah",
+  "description": "Aplikasi pelaporan patroli satpam QR, buku tamu, tracking paket, dan log keluar-masuk karyawan terintegrasi untuk sekolah.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
