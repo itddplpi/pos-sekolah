@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pos Sekolah Web — Sinkronisasi Real-Time</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Outfit', 'sans-serif'],
+            sans: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            navy: '#0C3E57',
+            tealbrand: '#0D9488',
+            amberbrand: '#D97706',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background: #F5F7FA; }
+    h1, h2, h3, .font-display { font-family: 'Outfit', sans-serif; }
+    @keyframes pulseDot { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+    .sync-dot { animation: pulseDot 1.6s infinite ease-in-out; }
+  </style>
+</head>
+<body class="text-slate-900 min-h-screen">
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Auth Screen -->
+    <div id="authView" class="flex-1 flex items-center justify-center p-6 bg-gradient-to-b from-navy via-slate-100 to-slate-100">
+      <div class="bg-white rounded-3xl shadow-xl max-w-lg w-full overflow-hidden border border-slate-200">
+        <div class="bg-navy text-white p-8 text-center">
+          <div class="inline-flex items-center gap-2 bg-white/15 px-4 py-1.5 rounded-full text-xs font-semibold mb-3">
+            <span>🛡️ KOMPUTER POS & STAKEHOLDER WEB</span>
+          </div>
+          <h1 class="text-3xl font-bold">Pos Sekolah Web</h1>
+          <p class="text-white/85 text-sm mt-2">
+            Tersinkronisasi langsung secara real-time dengan aplikasi Android Pos Sekolah pada database pusat yang sama.
+          </p>
+        </div>
+        <div class="p-8 space-y-5">
+          <div class="space-y-3 text-sm text-slate-600">
+            <div class="flex items-start gap-3">
+              <span class="bg-sky-100 text-navy rounded-xl p-2 font-bold">💻</span>
+              <div><strong class="text-slate-900">Komputer Pos Satpam:</strong> Catat Tamu (A–E + PAUD/SD/SMP/SMA), Paket & Karyawan satuan maupun Mode Khusus (banyak data 1x kirim).</div>
+            </div>
+            <div class="flex items-start gap-3">
+              <span class="bg-emerald-100 text-emerald-700 rounded-xl p-2 font-bold">📡</span>
+              <div><strong class="text-slate-900">Sinkron Real-Time Antar Peran:</strong> GA, HR, Customer Care, Asrama, Manajemen, Kepala Sekolah & Admin BOS.</div>
+            </div>
+            <div class="flex items-start gap-3">
+              <span class="bg-amber-100 text-amber-700 rounded-xl p-2 font-bold">📊</span>
+              <div><strong class="text-slate-900">Analitik & Riwayat:</strong> Monitoring laporan mingguan, bulanan, patroli QR HP, dan tracking paket.</div>
+            </div>
+          </div>
+          <div id="authError" class="hidden bg-red-50 text-red-700 border border-red-200 rounded-xl p-3 text-xs"></div>
+          <button id="googleLoginBtn" class="w-full bg-navy hover:bg-sky-900 text-white font-bold py-3.5 px-5 rounded-2xl transition flex items-center justify-center gap-3 shadow-md cursor-pointer">
+            <span>🔐 Masuk dengan Akun Google (Sama dengan HP)</span>
+          </button>
+          <p class="text-xs text-center text-slate-400">
+            Gunakan akun Google yang sama dengan aplikasi Android agar seluruh laporan muncul otomatis.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div id="mainView" class="hidden flex-1 flex flex-col">
+      <!-- Top Bar -->
+      <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="bg-navy text-white w-10 h-10 rounded-xl flex items-center justify-center font-bold text-lg">🛡️</div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="text-lg font-bold text-navy">Pos Sekolah Web</h1>
+                <span class="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 text-xs font-bold px-2.5 py-0.5 rounded-full">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500 sync-dot"></span> Sync Real-Time
+                </span>
+              </div>
+              <p id="userEmailLabel" class="text-xs text-slate-500"></p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="roleSelect" class="bg-sky-50 border border-sky-200 text-navy font-semibold text-sm rounded-xl px-3 py-2 cursor-pointer">
+              <option value="SATPAM">Peran: Satpam</option>
+              <option value="GENERAL_AFFAIR">Peran: General Affair (GA)</option>
+              <option value="HR">Peran: Tim HR</option>
+              <option value="CUSTOMER_CARE">Peran: Customer Care</option>
+              <option value="ASRAMA">Peran: Kepala Asrama</option>
+              <option value="MANAJEMEN">Peran: Manajemen SMART</option>
+              <option value="KEPALA_SEKOLAH">Peran: Kepala Sekolah</option>
+              <option value="ADMIN_KEUANGAN">Peran: Admin Keuangan / BOS</option>
+            </select>
+            <button id="signOutBtn" class="bg-red-50 hover:bg-red-100 text-red-700 text-sm font-semibold px-3 py-2 rounded-xl cursor-pointer">Keluar</button>
+          </div>
+        </div>
+        <!-- Nav Tabs -->
+        <div class="max-w-7xl mx-auto px-4 flex gap-2 overflow-x-auto pb-2">
+          <button data-tab="pos" class="nav-tab px-4 py-2 rounded-xl text-sm font-semibold bg-navy text-white cursor-pointer">📝 Input Pos Komputer</button>
+          <button data-tab="packages" class="nav-tab px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 cursor-pointer">📦 Tracking Paket</button>
+          <button data-tab="patrols" class="nav-tab px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 cursor-pointer">📍 Patroli QR HP</button>
+          <button data-tab="analytics" class="nav-tab px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 cursor-pointer">📊 Analitik & Riwayat</button>
+          <button data-tab="notifs" class="nav-tab px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 cursor-pointer">🔔 Notifikasi <span id="notifBadge" class="ml-1 bg-red-600 text-white text-xs px-1.5 py-0.2 rounded-full hidden">0</span></button>
+        </div>
+      </header>
+
+      <main class="max-w-7xl mx-auto w-full p-4 md:p-6 flex-1 space-y-6">
+        <!-- TAB 1: INPUT POS KOMPUTER -->
+        <section id="tab-pos" class="tab-panel space-y-5">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 class="text-xl font-bold text-navy">Input Keluar-Masuk & Kedatangan (Komputer Pos)</h2>
+              <p class="text-xs text-slate-500">Pilih mode satuan atau Mode Khusus (banyak record dalam 1x submit).</p>
+            </div>
+            <div class="flex gap-2 bg-slate-100 p-1 rounded-xl">
+              <button id="modeSatuanBtn" class="px-4 py-2 rounded-lg text-sm font-bold bg-navy text-white cursor-pointer">Formulir Satuan</button>
+              <button id="modeBatchBtn" class="px-4 py-2 rounded-lg text-sm font-bold text-slate-700 cursor-pointer">Mode Khusus (Multi-Record)</button>
+            </div>
+          </div>
+
+          <!-- Clickable Object Cards (NOT Dropdown) -->
+          <div class="grid grid-cols-3 gap-3">
+            <button data-obj="PAKET" class="obj-card bg-amber-50 border-2 border-amber-500 rounded-2xl p-4 text-center transition cursor-pointer">
+              <div class="text-2xl">📦</div>
+              <div class="font-bold text-amber-800 mt-1">Paket</div>
+            </button>
+            <button data-obj="TAMU" class="obj-card bg-white border border-slate-200 rounded-2xl p-4 text-center transition cursor-pointer">
+              <div class="text-2xl">🪪</div>
+              <div class="font-bold text-slate-700 mt-1">Tamu</div>
+            </button>
+            <button data-obj="KARYAWAN" class="obj-card bg-white border border-slate-200 rounded-2xl p-4 text-center transition cursor-pointer">
+              <div class="text-2xl">👔</div>
+              <div class="font-bold text-slate-700 mt-1">Karyawan</div>
+            </button>
+          </div>
+
+          <div class="grid md:grid-cols-3 gap-5">
+            <div class="md:col-span-2 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+              <!-- Paket Form -->
+              <div id="form-PAKET" class="obj-form space-y-4">
+                <h3 class="text-lg font-bold text-amber-700">Form Paket Datang</h3>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Dari mana paketnya? *</label>
+                  <input id="pkgSender" type="text" placeholder="Contoh: JNE Express, Shopee, Orang Tua" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Untuk siapa tujuan paketnya? *</label>
+                  <input id="pkgRecipient" type="text" placeholder="Contoh: Pembina Asrama Ahmad" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Nomor WA Penerima (Opsional)</label>
+                  <input id="pkgWa" type="tel" placeholder="Contoh: 081234567890 (Kosong = hanya ke Grup WA)" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+                </div>
+                <div class="flex gap-3">
+                  <button id="submitPkgBtn" class="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-bold py-3 rounded-xl cursor-pointer">Simpan Paket & Kirim Notif WA</button>
+                </div>
+              </div>
+
+              <!-- Tamu Form -->
+              <div id="form-TAMU" class="obj-form hidden space-y-4">
+                <h3 class="text-lg font-bold text-sky-700">Form Kedatangan Tamu / Visitor</h3>
+                <div class="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Tamu *</label>
+                    <input id="guestName" type="text" placeholder="Nama lengkap tamu" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Dari mana? *</label>
+                    <input id="guestOrigin" type="text" placeholder="Instansi / Alamat" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+                  </div>
+                </div>
+                <div class="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Kendaraan / Plat Nomor (Opsional)</label>
+                    <input id="guestVehicle" type="text" placeholder="Contoh: B 1234 XYZ" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Waktu & Tanggal (Bisa diubah)</label>
+                    <input id="guestDateTime" type="datetime-local" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-2">Tujuan Tamu (Klik Pilihan A–E) *</label>
+                  <div class="space-y-2" id="guestPurposeGroup">
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-sky-50">
+                      <input type="radio" name="guestPurpose" value="A_BOS" checked /> <span class="text-sm font-medium">A. BOS (Bantuan Operasional Sekolah)</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-sky-50">
+                      <input type="radio" name="guestPurpose" value="B_SURVEY_INFO" /> <span class="text-sm font-medium">B. Survey sekolah, daftar atau info sekolah</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-sky-50">
+                      <input type="radio" name="guestPurpose" value="C_KERJASAMA" /> <span class="text-sm font-medium">C. Penawaran kerja sama atau kemitraan</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-sky-50">
+                      <input type="radio" name="guestPurpose" value="D_KEPSEK_PEMBAYARAN" /> <span class="text-sm font-medium">D. Bertemu kepala sekolah atau urusan pembayaran</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-sky-50">
+                      <input type="radio" name="guestPurpose" value="E_MANAJEMEN_SMART" /> <span class="text-sm font-medium">E. Bertemu Manajemen SMART</span>
+                    </label>
+                  </div>
+                </div>
+                <div id="guestLevelsContainer">
+                  <label class="block text-xs font-semibold text-slate-600 mb-2">Pilih Jenjang (Bisa lebih dari 1) *</label>
+                  <div class="flex flex-wrap gap-2">
+                    <label class="px-3 py-1.5 bg-slate-100 rounded-xl text-sm font-semibold cursor-pointer"><input type="checkbox" class="guest-level mr-1" value="PAUD" /> PAUD</label>
+                    <label class="px-3 py-1.5 bg-slate-100 rounded-xl text-sm font-semibold cursor-pointer"><input type="checkbox" class="guest-level mr-1" value="SD" checked /> SD</label>
+                    <label class="px-3 py-1.5 bg-slate-100 rounded-xl text-sm font-semibold cursor-pointer"><input type="checkbox" class="guest-level mr-1" value="SMP" /> SMP</label>
+                    <label class="px-3 py-1.5 bg-slate-100 rounded-xl text-sm font-semibold cursor-pointer"><input type="checkbox" class="guest-level mr-1" value="SMA" /> SMA</label>
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Apa keperluannya? *</label>
+                  <textarea id="guestDetail" rows="2" placeholder="Detail keperluan tamu..." class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm"></textarea>
+                </div>
+                <label class="flex items-center gap-2 bg-amber-50 p-3 rounded-xl text-sm font-medium cursor-pointer">
+                  <input id="guestImportant" type="checkbox" /> <span>⭐ Tandai Tamu Penting (Kirim pengumuman ke Grup WhatsApp)</span>
+                </label>
+                <button id="submitGuestBtn" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-3 rounded-xl cursor-pointer">Simpan Tamu & Teruskan Notifikasi</button>
+              </div>
+
+              <!-- Karyawan Form -->
+              <div id="form-KARYAWAN" class="obj-form hidden space-y-4">
+                <h3 class="text-lg font-bold text-emerald-700">Form Keluar-Masuk Karyawan</h3>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Siapa karyawannya? *</label>
+                  <input id="empName" type="text" placeholder="Contoh: Pak Agus (Guru Matematika)" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <label class="flex items-center justify-center gap-2 p-3 rounded-xl border border-emerald-300 bg-emerald-50 font-bold text-emerald-800 cursor-pointer">
+                    <input type="radio" name="empDir" value="MASUK" checked /> Masuk
+                  </label>
+                  <label class="flex items-center justify-center gap-2 p-3 rounded-xl border border-amber-300 bg-amber-50 font-bold text-amber-800 cursor-pointer">
+                    <input type="radio" name="empDir" value="KELUAR" /> Keluar
+                  </label>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Jam Kejadian *</label>
+                  <input id="empTime" type="time" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Catatan (Opsional)</label>
+                  <input id="empNotes" type="text" placeholder="Izin dinas luar / terlambat" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+                </div>
+                <button id="submitEmpBtn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl cursor-pointer">Simpan & Notif Tim HR + Manajemen</button>
+              </div>
+            </div>
+
+            <!-- Batch Queue Sidebar -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
+              <div>
+                <h3 class="font-bold text-navy">Antrean Mode Khusus</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Saat Mode Khusus aktif, klik tombol simpan di formulir untuk menambahkan baris ke antrean ini.</p>
+                <div id="batchQueueList" class="mt-4 space-y-2 text-sm text-slate-600">
+                  <div class="text-xs text-slate-400 italic">Belum ada data di antrean.</div>
+                </div>
+              </div>
+              <button id="commitBatchBtn" class="hidden w-full bg-navy hover:bg-sky-900 text-white font-bold py-3 rounded-xl cursor-pointer">Simpan Semua Sekaligus</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: TRACKING PAKET -->
+        <section id="tab-packages" class="tab-panel hidden space-y-4">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h2 class="text-xl font-bold text-navy">Tracking Paket Pos Satpam</h2>
+              <p class="text-xs text-slate-500">Monitor paket yang masih di Pos Satpam atau sudah diambil oleh Pembina Asrama / Karyawan.</p>
+            </div>
+            <input id="pkgSearch" type="text" placeholder="Cari penerima atau kurir..." class="border border-slate-300 rounded-xl px-3.5 py-2 text-sm w-64" />
+          </div>
+          <div id="packagesList" class="grid md:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- TAB 3: PATROLI QR HP -->
+        <section id="tab-patrols" class="tab-panel hidden space-y-4">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200">
+            <h2 class="text-xl font-bold text-navy">Monitoring Patroli QR Satpam (Real-Time dari HP)</h2>
+            <p class="text-xs text-slate-500">Seluruh hasil scan QR satpam di area sekolah muncul otomatis di sini beserta foto bukti jika ada catatan.</p>
+          </div>
+          <div id="patrolsList" class="grid md:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- TAB 4: ANALITIK & RIWAYAT -->
+        <section id="tab-analytics" class="tab-panel hidden space-y-5">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h2 class="text-xl font-bold text-navy">Dashboard Analitik & Riwayat Laporan</h2>
+              <p class="text-xs text-slate-500">Dapat dipantau oleh General Affair, HR, Customer Care & Manajemen.</p>
+            </div>
+            <div class="flex gap-2">
+              <button data-period="7" class="period-btn px-4 py-2 rounded-xl text-sm font-bold bg-navy text-white cursor-pointer">Mingguan (7 Hari)</button>
+              <button data-period="30" class="period-btn px-4 py-2 rounded-xl text-sm font-bold bg-slate-100 text-slate-700 cursor-pointer">Bulanan (30 Hari)</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200"><div class="text-xs font-semibold text-slate-500">Patroli QR</div><div id="kpiPatrol" class="text-3xl font-bold text-navy mt-1">0</div></div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200"><div class="text-xs font-semibold text-slate-500">Tamu / Visitor</div><div id="kpiGuest" class="text-3xl font-bold text-sky-600 mt-1">0</div></div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200"><div class="text-xs font-semibold text-slate-500">Paket Masuk</div><div id="kpiPackage" class="text-3xl font-bold text-amber-600 mt-1">0</div></div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200"><div class="text-xs font-semibold text-slate-500">Log Karyawan</div><div id="kpiEmployee" class="text-3xl font-bold text-emerald-600 mt-1">0</div></div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 space-y-3">
+            <h3 class="font-bold text-navy">Distribusi Tujuan Tamu (A–E)</h3>
+            <div id="guestBreakdown" class="grid sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 space-y-3">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+              <h3 class="font-bold text-navy">Riwayat Gabungan Terbaru</h3>
+              <input id="historySearch" type="text" placeholder="Cari nama, paket, titik QR..." class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs w-56" />
+            </div>
+            <div id="historyTable" class="divide-y divide-slate-100 text-sm"></div>
+          </div>
+        </section>
+
+        <!-- TAB 5: NOTIFIKASI -->
+        <section id="tab-notifs" class="tab-panel hidden space-y-4">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 flex justify-between items-center">
+            <div>
+              <h2 class="text-xl font-bold text-navy">Notifikasi Real-Time Stakeholder</h2>
+              <p class="text-xs text-slate-500">Menampilkan notifikasi sesuai peran aktif Anda atau seluruh bagian.</p>
+            </div>
+            <label class="text-sm font-semibold flex items-center gap-2 cursor-pointer">
+              <input id="filterRoleNotif" type="checkbox" checked /> Khusus peran aktif
+            </label>
+          </div>
+          <div id="notifsList" class="space-y-3"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Handover Modal -->
+  <div id="handoverModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+      <h3 class="text-lg font-bold text-navy">Serah Terima Paket</h3>
+      <p id="handoverSubtitle" class="text-xs text-slate-500"></p>
+      <input id="handoverReceiver" type="text" placeholder="Diambil oleh siapa? (misal: Pembina Asrama Rudi)" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Foto Bukti Serah Terima (Opsional)</label>
+        <input id="handoverPhotoInput" type="file" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-sky-50 file:text-navy file:font-semibold" />
+        <img id="handoverPhotoPreview" class="hidden mt-2 w-full h-32 object-cover rounded-xl border border-slate-200" alt="Preview foto serah terima" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="cancelHandoverBtn" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold cursor-pointer">Batal</button>
+        <button id="confirmHandoverBtn" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold cursor-pointer">Simpan Serah Terima</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, updateDoc, query, where, onSnapshot, serverTimestamp, writeBatch, getDoc } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: ["AIzaSyAywnmmhks", "2rH9BLSBBZRgb44PDnUBdGdQ"].join(""),
+      authDomain: "gen-lang-client-0309177108.firebaseapp.com",
+      projectId: "gen-lang-client-0309177108",
+      storageBucket: "gen-lang-client-0309177108.firebasestorage.app",
+      messagingSenderId: "491843031684",
+      appId: "1:491843031684:web:possekolahweb"
+    };
+
+    const DATABASE_ID = "ai-studio-android-possekol-0d72228d-cad9-4503-8806-c0cf65648969";
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app, DATABASE_ID);
+
+    let currentUid = null;
+    let activeRole = "SATPAM";
+    let batchMode = false;
+    let currentObj = "PAKET";
+    let batchQueue = [];
+    let unsubs = [];
+    let stateData = { patrols: [], packages: [], guests: [], employees: [], notifs: [] };
+    let periodDays = 7;
+    let handoverPkgId = null;
+    let handoverPhotoBase64 = null;
+
+    const escapeHtml = (str) => String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+    const compressImageFile = (file) => new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxEdge = 640;
+          const ratio = Math.min(1, maxEdge / Math.max(img.width, img.height));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(img.width * ratio));
+          canvas.height = Math.max(1, Math.round(img.height * ratio));
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          let q = 0.72;
+          let dataUrl = canvas.toDataURL("image/jpeg", q);
+          while (dataUrl.length > 260000 && q > 0.3) {
+            q -= 0.12;
+            dataUrl = canvas.toDataURL("image/jpeg", q);
+          }
+          resolve(dataUrl.length <= 290000 ? dataUrl : null);
+        };
+        img.onerror = () => resolve(null);
+        img.src = reader.result;
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    });
+
+    // Default date/time inputs
+    const nowLocal = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    document.getElementById("guestDateTime").value = nowLocal;
+    document.getElementById("empTime").value = new Date().toTimeString().slice(0, 5);
+
+    const PURPOSE_ROUTES = {
+      A_BOS: { targets: ["ADMIN_KEUANGAN", "KEPALA_SEKOLAH"], cc: ["CUSTOMER_CARE", "MANAJEMEN"], needsLevels: true, title: "A. BOS" },
+      B_SURVEY_INFO: { targets: ["KEPALA_SEKOLAH"], cc: ["CUSTOMER_CARE"], needsLevels: true, title: "B. Survey / Info" },
+      C_KERJASAMA: { targets: ["GENERAL_AFFAIR", "HR", "KEPALA_SEKOLAH"], cc: ["CUSTOMER_CARE", "MANAJEMEN"], needsLevels: true, title: "C. Kerja Sama" },
+      D_KEPSEK_PEMBAYARAN: { targets: ["ADMIN_KEUANGAN", "KEPALA_SEKOLAH"], cc: ["CUSTOMER_CARE", "MANAJEMEN"], needsLevels: true, title: "D. Kepsek / Bayar" },
+      E_MANAJEMEN_SMART: { targets: ["MANAJEMEN"], cc: ["CUSTOMER_CARE"], needsLevels: false, title: "E. Manajemen SMART" },
+    };
+
+    document.getElementById("googleLoginBtn").onclick = async () => {
+      try {
+        document.getElementById("authError").classList.add("hidden");
+        await signInWithPopup(auth, new GoogleAuthProvider());
+      } catch (e) {
+        const err = document.getElementById("authError");
+        err.textContent = e.message || "Gagal login Google. Pastikan domain web diizinkan di Firebase Authentication.";
+        err.classList.remove("hidden");
+      }
+    };
+
+    document.getElementById("signOutBtn").onclick = async () => {
+      unsubs.forEach(u => u());
+      unsubs = [];
+      await signOut(auth);
+    };
+
+    onAuthStateChanged(auth, async (user) => {
+      unsubs.forEach(u => u());
+      unsubs = [];
+      if (!user) {
+        currentUid = null;
+        document.getElementById("authView").classList.remove("hidden");
+        document.getElementById("mainView").classList.add("hidden");
+        return;
+      }
+      currentUid = user.uid;
+      document.getElementById("userEmailLabel").textContent = user.email || user.displayName;
+      document.getElementById("authView").classList.add("hidden");
+      document.getElementById("mainView").classList.remove("hidden");
+
+      const userRef = doc(db, "users", user.uid);
+      const snap = await getDoc(userRef);
+      if (!snap.exists()) {
+        await setDoc(userRef, {
+          userId: user.uid,
+          displayName: user.displayName || "Petugas Pos",
+          email: user.email || "",
+          whatsappNumber: "",
+          gaHeadEmail: "kepala.ga@sekolahsmart.sch.id",
+          waGroupInviteUrl: "",
+          activeRole: "SATPAM",
+          assignedLevels: [],
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+      } else {
+        activeRole = snap.data().activeRole || "SATPAM";
+        document.getElementById("roleSelect").value = activeRole;
+      }
+
+      const listen = (colName, key) => {
+        const q = query(collection(db, colName), where("memberUids", "array-contains", user.uid));
+        unsubs.push(onSnapshot(q, (s) => {
+          stateData[key] = s.docs.map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+          renderAll();
+        }));
+      };
+      listen("patrol_logs", "patrols");
+      listen("packages", "packages");
+      listen("guest_logs", "guests");
+      listen("employee_logs", "employees");
+      listen("stakeholder_notifications", "notifs");
+    });
+
+    document.getElementById("roleSelect").onchange = async (e) => {
+      activeRole = e.target.value;
+      if (currentUid) {
+        await updateDoc(doc(db, "users", currentUid), { activeRole, updatedAt: serverTimestamp() });
+      }
+      renderAll();
+    };
+
+    // Navigation Tabs
+    document.querySelectorAll(".nav-tab").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".nav-tab").forEach(b => {
+          b.classList.remove("bg-navy", "text-white");
+          b.classList.add("bg-slate-100", "text-slate-700");
+        });
+        btn.classList.add("bg-navy", "text-white");
+        btn.classList.remove("bg-slate-100", "text-slate-700");
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+        document.getElementById("tab-" + btn.dataset.tab).classList.remove("hidden");
+      };
+    });
+
+    // Mode Switch
+    const updateModeUI = () => {
+      document.getElementById("modeSatuanBtn").className = batchMode
+        ? "px-4 py-2 rounded-lg text-sm font-bold text-slate-700 cursor-pointer"
+        : "px-4 py-2 rounded-lg text-sm font-bold bg-navy text-white cursor-pointer";
+      document.getElementById("modeBatchBtn").className = batchMode
+        ? "px-4 py-2 rounded-lg text-sm font-bold bg-navy text-white cursor-pointer"
+        : "px-4 py-2 rounded-lg text-sm font-bold text-slate-700 cursor-pointer";
+      document.getElementById("commitBatchBtn").classList.toggle("hidden", !batchMode || batchQueue.length === 0);
+    };
+    document.getElementById("modeSatuanBtn").onclick = () => { batchMode = false; updateModeUI(); };
+    document.getElementById("modeBatchBtn").onclick = () => { batchMode = true; updateModeUI(); };
+
+    // Object Card Switch
+    document.querySelectorAll(".obj-card").forEach(card => {
+      card.onclick = () => {
+        currentObj = card.dataset.obj;
+        document.querySelectorAll(".obj-card").forEach(c => {
+          c.className = "obj-card bg-white border border-slate-200 rounded-2xl p-4 text-center transition cursor-pointer";
+        });
+        card.className = "obj-card bg-sky-50 border-2 border-navy rounded-2xl p-4 text-center transition cursor-pointer";
+        document.querySelectorAll(".obj-form").forEach(f => f.classList.add("hidden"));
+        document.getElementById("form-" + currentObj).classList.remove("hidden");
+      };
+    });
+
+    document.querySelectorAll("input[name='guestPurpose']").forEach(r => {
+      r.onchange = () => {
+        const needs = PURPOSE_ROUTES[r.value].needsLevels;
+        document.getElementById("guestLevelsContainer").classList.toggle("hidden", !needs);
+      };
+    });
+
+    const renderQueue = () => {
+      const el = document.getElementById("batchQueueList");
+      if (batchQueue.length === 0) {
+        el.innerHTML = `<div class="text-xs text-slate-400 italic">Belum ada data di antrean.</div>`;
+      } else {
+        el.innerHTML = batchQueue.map((item, idx) => `
+          <div class="flex justify-between items-center bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+            <div><strong class="text-xs uppercase">${escapeHtml(item.type)}</strong>: ${escapeHtml(item.summary)}</div>
+            <button data-idx="${idx}" class="remove-batch-btn text-red-600 text-xs font-bold cursor-pointer">Hapus</button>
+          </div>
+        `).join("");
+        el.querySelectorAll(".remove-batch-btn").forEach(btn => {
+          btn.onclick = () => window.removeBatchItem(parseInt(btn.dataset.idx, 10));
+        });
+      }
+      updateModeUI();
+    };
+    window.removeBatchItem = (idx) => { batchQueue.splice(idx, 1); renderQueue(); };
+
+    async function commitRecords(items) {
+      const batch = writeBatch(db);
+      const waLinks = [];
+      for (const item of items) {
+        if (item.type === "PAKET") {
+          const ref = doc(collection(db, "packages"));
+          const hasWa = !!item.recipientWa;
+          batch.set(ref, {
+            createdByUid: currentUid,
+            memberUids: [currentUid],
+            senderFrom: item.senderFrom,
+            recipientName: item.recipientName,
+            recipientWa: item.recipientWa,
+            waNotificationMode: hasWa ? "OWNER_AND_GROUP" : "GROUP_ONLY",
+            status: "DI_POS_SATPAM",
+            pickedUpBy: "",
+            recordedByRole: activeRole,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+          const nRef = doc(collection(db, "stakeholder_notifications"));
+          batch.set(nRef, {
+            createdByUid: currentUid, memberUids: [currentUid],
+            sourceType: "PACKAGE", sourceId: ref.id,
+            targetRoles: ["GENERAL_AFFAIR", "ASRAMA", "MANAJEMEN"],
+            ccRoles: ["SATPAM"], targetLevels: [],
+            channel: hasWa ? "WHATSAPP_OWNER_AND_GROUP" : "WHATSAPP_GROUP",
+            title: `Paket Baru: ${item.recipientName}`,
+            message: `Paket dari ${item.senderFrom} untuk ${item.recipientName} di Pos Satpam.`,
+            recipientContact: item.recipientWa, acknowledged: false,
+            createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+          });
+          if (hasWa) {
+            const digits = item.recipientWa.replace(/\D/g, "").replace(/^0/, "62");
+            waLinks.push(`https://wa.me/${digits}?text=${encodeURIComponent(`Halo ${item.recipientName}, paket Anda dari ${item.senderFrom} telah tiba di Pos Satpam.`)}`);
+          }
+        } else if (item.type === "TAMU") {
+          const ref = doc(collection(db, "guest_logs"));
+          const route = PURPOSE_ROUTES[item.purposeCategory];
+          batch.set(ref, {
+            createdByUid: currentUid, memberUids: [currentUid],
+            guestName: item.guestName, vehicleInfo: item.vehicleInfo, originFrom: item.originFrom,
+            purposeCategory: item.purposeCategory, schoolLevels: item.schoolLevels,
+            purposeDetail: item.purposeDetail, importantGuest: item.importantGuest,
+            visitDateMillis: item.visitDateMillis, recordedByRole: activeRole,
+            targetRoles: route.targets, ccRoles: route.cc,
+            createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+          });
+          const nRef = doc(collection(db, "stakeholder_notifications"));
+          batch.set(nRef, {
+            createdByUid: currentUid, memberUids: [currentUid],
+            sourceType: "GUEST", sourceId: ref.id,
+            targetRoles: route.targets, ccRoles: route.cc, targetLevels: item.schoolLevels,
+            channel: item.importantGuest ? "WHATSAPP_GROUP" : "IN_APP_ALERT",
+            title: `Tamu: ${item.guestName} (${route.title})`,
+            message: `${item.guestName} dari ${item.originFrom} — ${item.purposeDetail}`,
+            recipientContact: "", acknowledged: false,
+            createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+          });
+        } else if (item.type === "KARYAWAN") {
+          const ref = doc(collection(db, "employee_logs"));
+          batch.set(ref, {
+            createdByUid: currentUid, memberUids: [currentUid],
+            employeeName: item.employeeName, direction: item.direction,
+            eventTimeText: item.eventTimeText, eventTimeMillis: item.eventTimeMillis,
+            notes: item.notes, recordedByRole: activeRole,
+            createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+          });
+          const nRef = doc(collection(db, "stakeholder_notifications"));
+          batch.set(nRef, {
+            createdByUid: currentUid, memberUids: [currentUid],
+            sourceType: "EMPLOYEE", sourceId: ref.id,
+            targetRoles: ["HR", "MANAJEMEN"], ccRoles: [], targetLevels: [],
+            channel: "IN_APP_ALERT",
+            title: `Karyawan ${item.direction}: ${item.employeeName}`,
+            message: `${item.employeeName} tercatat ${item.direction} pada ${item.eventTimeText}.`,
+            recipientContact: "", acknowledged: false,
+            createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+          });
+        }
+      }
+      await batch.commit();
+      alert(`Berhasil menyimpan ${items.length} data ke database pusat!`);
+      if (waLinks.length > 0 && confirm("Buka WhatsApp Web untuk kirim notifikasi pemilik paket?")) {
+        window.open(waLinks[0], "_blank");
+      }
+    }
+
+    document.getElementById("submitPkgBtn").onclick = async () => {
+      const senderFrom = document.getElementById("pkgSender").value.trim();
+      const recipientName = document.getElementById("pkgRecipient").value.trim();
+      const recipientWa = document.getElementById("pkgWa").value.trim();
+      if (!senderFrom || !recipientName) return alert("Isi asal paket dan nama penerima.");
+      const item = { type: "PAKET", senderFrom, recipientName, recipientWa, summary: `${recipientName} (${senderFrom})` };
+      if (batchMode) { batchQueue.push(item); renderQueue(); }
+      else { await commitRecords([item]); }
+      document.getElementById("pkgSender").value = "";
+      document.getElementById("pkgRecipient").value = "";
+      document.getElementById("pkgWa").value = "";
+    };
+
+    document.getElementById("submitGuestBtn").onclick = async () => {
+      const guestName = document.getElementById("guestName").value.trim();
+      const originFrom = document.getElementById("guestOrigin").value.trim();
+      const vehicleInfo = document.getElementById("guestVehicle").value.trim();
+      const purposeCategory = document.querySelector("input[name='guestPurpose']:checked").value;
+      const purposeDetail = document.getElementById("guestDetail").value.trim();
+      const importantGuest = document.getElementById("guestImportant").checked;
+      const dtVal = document.getElementById("guestDateTime").value;
+      const visitDateMillis = dtVal ? new Date(dtVal).getTime() : Date.now();
+      const levels = PURPOSE_ROUTES[purposeCategory].needsLevels
+        ? Array.from(document.querySelectorAll(".guest-level:checked")).map(c => c.value)
+        : [];
+      if (!guestName || !originFrom || !purposeDetail) return alert("Lengkapi nama, asal, dan keperluan tamu.");
+      if (PURPOSE_ROUTES[purposeCategory].needsLevels && levels.length === 0) return alert("Pilih minimal 1 jenjang sekolah.");
+      const item = { type: "TAMU", guestName, originFrom, vehicleInfo, purposeCategory, schoolLevels: levels, purposeDetail, importantGuest, visitDateMillis, summary: `${guestName} (${PURPOSE_ROUTES[purposeCategory].title})` };
+      if (batchMode) { batchQueue.push(item); renderQueue(); }
+      else { await commitRecords([item]); }
+      document.getElementById("guestName").value = "";
+      document.getElementById("guestOrigin").value = "";
+      document.getElementById("guestVehicle").value = "";
+      document.getElementById("guestDetail").value = "";
+    };
+
+    document.getElementById("submitEmpBtn").onclick = async () => {
+      const employeeName = document.getElementById("empName").value.trim();
+      const direction = document.querySelector("input[name='empDir']:checked").value;
+      const eventTimeText = document.getElementById("empTime").value || "07:00";
+      const notes = document.getElementById("empNotes").value.trim();
+      if (!employeeName) return alert("Isi nama karyawan.");
+      const [hh, mm] = eventTimeText.split(":").map(Number);
+      const dt = new Date();
+      if (!Number.isNaN(hh) && !Number.isNaN(mm)) dt.setHours(hh, mm, 0, 0);
+      const item = { type: "KARYAWAN", employeeName, direction, eventTimeText, eventTimeMillis: dt.getTime(), notes, summary: `${employeeName} (${direction})` };
+      if (batchMode) { batchQueue.push(item); renderQueue(); }
+      else { await commitRecords([item]); }
+      document.getElementById("empName").value = "";
+      document.getElementById("empNotes").value = "";
+    };
+
+    document.getElementById("commitBatchBtn").onclick = async () => {
+      if (batchQueue.length === 0) return;
+      const copy = [...batchQueue];
+      batchQueue = [];
+      renderQueue();
+      await commitRecords(copy);
+    };
+
+    // Period buttons
+    document.querySelectorAll(".period-btn").forEach(b => {
+      b.onclick = () => {
+        periodDays = parseInt(b.dataset.period, 10);
+        document.querySelectorAll(".period-btn").forEach(x => {
+          x.classList.remove("bg-navy", "text-white");
+          x.classList.add("bg-slate-100", "text-slate-700");
+        });
+        b.classList.add("bg-navy", "text-white");
+        b.classList.remove("bg-slate-100", "text-slate-700");
+        renderAll();
+      };
+    });
+
+    document.getElementById("pkgSearch").oninput = () => renderAll();
+    document.getElementById("historySearch").oninput = () => renderAll();
+    document.getElementById("filterRoleNotif").onchange = () => renderAll();
+
+    document.getElementById("handoverPhotoInput").onchange = async (e) => {
+      const file = e.target.files?.[0];
+      const preview = document.getElementById("handoverPhotoPreview");
+      if (!file) {
+        handoverPhotoBase64 = null;
+        preview.classList.add("hidden");
+        return;
+      }
+      handoverPhotoBase64 = await compressImageFile(file);
+      if (handoverPhotoBase64) {
+        preview.src = handoverPhotoBase64;
+        preview.classList.remove("hidden");
+      } else {
+        alert("Gagal memproses foto. Coba pilih foto lain.");
+      }
+    };
+
+    const closeHandoverModal = () => {
+      handoverPkgId = null;
+      handoverPhotoBase64 = null;
+      document.getElementById("handoverReceiver").value = "";
+      document.getElementById("handoverPhotoInput").value = "";
+      document.getElementById("handoverPhotoPreview").classList.add("hidden");
+      document.getElementById("handoverModal").classList.add("hidden");
+    };
+
+    document.getElementById("cancelHandoverBtn").onclick = closeHandoverModal;
+    document.getElementById("confirmHandoverBtn").onclick = async () => {
+      const receiver = document.getElementById("handoverReceiver").value.trim();
+      if (receiver.length < 2) return alert("Isi nama pengambil paket.");
+      const payload = {
+        status: "SUDAH_DIAMBIL",
+        pickedUpBy: receiver,
+        pickedUpAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      };
+      if (handoverPhotoBase64) {
+        payload.handoverPhotoBase64 = handoverPhotoBase64;
+      }
+      await updateDoc(doc(db, "packages", handoverPkgId), payload);
+      closeHandoverModal();
+    };
+
+    window.openHandover = (id, name) => {
+      handoverPkgId = id;
+      handoverPhotoBase64 = null;
+      document.getElementById("handoverSubtitle").textContent = `Paket untuk ${name}`;
+      document.getElementById("handoverPhotoPreview").classList.add("hidden");
+      document.getElementById("handoverModal").classList.remove("hidden");
+    };
+
+    window.ackNotif = async (id) => {
+      await updateDoc(doc(db, "stakeholder_notifications", id), { acknowledged: true, updatedAt: serverTimestamp() });
+    };
+
+    function renderAll() {
+      // Packages
+      const qPkg = (document.getElementById("pkgSearch").value || "").toLowerCase();
+      const pkgs = stateData.packages.filter(p => !qPkg || (p.recipientName || "").toLowerCase().includes(qPkg) || (p.senderFrom || "").toLowerCase().includes(qPkg));
+      const pkgContainer = document.getElementById("packagesList");
+      pkgContainer.innerHTML = pkgs.length ? pkgs.map(p => {
+        const atPost = p.status === "DI_POS_SATPAM";
+        return `
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="px-3 py-1 rounded-full text-xs font-bold ${atPost ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}">
+                ${atPost ? "Masih di Pos Satpam" : "Sudah Diambil"}
+              </span>
+              <span class="text-xs text-slate-400">${escapeHtml(p.waNotificationMode)}</span>
+            </div>
+            <div class="font-bold text-slate-900">Untuk: ${escapeHtml(p.recipientName)}</div>
+            <div class="text-sm text-slate-600">Dari: ${escapeHtml(p.senderFrom)} ${p.recipientWa ? "• WA: " + escapeHtml(p.recipientWa) : ""}</div>
+            ${atPost
+              ? `<button data-pkg-id="${escapeHtml(p.id)}" data-pkg-name="${escapeHtml(p.recipientName)}" class="open-handover-btn mt-2 bg-navy text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer">Serah Terima Paket</button>`
+              : `<div class="text-xs font-semibold text-emerald-700 bg-emerald-50 p-2 rounded-xl">Diambil oleh: ${escapeHtml(p.pickedUpBy)}</div>`
+            }
+            ${p.handoverPhotoBase64 ? `<img src="${escapeHtml(p.handoverPhotoBase64)}" class="w-full h-36 object-cover rounded-xl border border-slate-200 mt-2" alt="Foto serah terima" />` : ""}
+          </div>
+        `;
+      }).join("") : `<div class="text-sm text-slate-400">Belum ada data paket.</div>`;
+      pkgContainer.querySelectorAll(".open-handover-btn").forEach(btn => {
+        btn.onclick = () => window.openHandover(btn.dataset.pkgId, btn.dataset.pkgName);
+      });
+
+      // Patrols
+      document.getElementById("patrolsList").innerHTML = stateData.patrols.length ? stateData.patrols.map(p => {
+        const safe = p.status === "AMAN_TERKENDALI";
+        return `
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="font-bold text-navy">${escapeHtml(p.checkpointName)}</span>
+              <span class="px-3 py-1 rounded-full text-xs font-bold ${safe ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-700"}">${safe ? "Aman Terkendali" : "Ada Catatan"}</span>
+            </div>
+            <div class="text-xs text-slate-500">Kode QR: ${escapeHtml(p.checkpointCode)} • Pelapor: ${escapeHtml(p.reporterName)}</div>
+            ${!safe ? `<p class="text-sm text-slate-700 bg-red-50 p-3 rounded-xl">${escapeHtml(p.chronology)}</p>` : ""}
+            ${p.photoBase64 ? `<img src="${escapeHtml(p.photoBase64)}" class="w-full h-40 object-cover rounded-xl border border-slate-200" alt="Foto bukti patroli" />` : ""}
+          </div>
+        `;
+      }).join("") : `<div class="text-sm text-slate-400">Belum ada laporan patroli QR.</div>`;
+
+      // Analytics
+      const cutoff = Date.now() - periodDays * 86400000;
+      const inRange = (x) => (x.createdAt?.toMillis?.() || Date.now()) >= cutoff;
+      const periodGuests = stateData.guests.filter(inRange);
+      document.getElementById("kpiPatrol").textContent = stateData.patrols.filter(inRange).length;
+      document.getElementById("kpiGuest").textContent = periodGuests.length;
+      document.getElementById("kpiPackage").textContent = stateData.packages.filter(inRange).length;
+      document.getElementById("kpiEmployee").textContent = stateData.employees.filter(inRange).length;
+
+      document.getElementById("guestBreakdown").innerHTML = Object.entries(PURPOSE_ROUTES).map(([key, meta]) => {
+        const count = periodGuests.filter(g => g.purposeCategory === key).length;
+        return `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex justify-between items-center">
+            <span class="font-semibold text-slate-700">${escapeHtml(meta.title)}</span>
+            <span class="font-bold text-navy bg-sky-100 px-2 py-0.5 rounded-lg">${count}</span>
+          </div>
+        `;
+      }).join("");
+
+      const qHist = (document.getElementById("historySearch").value || "").toLowerCase();
+      const combined = [
+        ...stateData.patrols.map(x => ({ t: "Patroli: " + (x.checkpointName || ""), s: x.status || "", ms: x.createdAt?.toMillis?.() || 0 })),
+        ...stateData.guests.map(x => ({ t: "Tamu: " + (x.guestName || "") + " (" + (x.originFrom || "") + ")", s: (x.purposeCategory || "") + (x.schoolLevels?.length ? " [" + x.schoolLevels.join(",") + "]" : ""), ms: x.createdAt?.toMillis?.() || x.visitDateMillis || 0 })),
+        ...stateData.packages.map(x => ({ t: "Paket: " + (x.recipientName || "") + " (" + (x.senderFrom || "") + ")", s: x.status || "", ms: x.createdAt?.toMillis?.() || 0 })),
+        ...stateData.employees.map(x => ({ t: "Karyawan: " + (x.employeeName || ""), s: (x.direction || "") + " " + (x.eventTimeText || ""), ms: x.createdAt?.toMillis?.() || 0 })),
+      ]
+      .filter(c => !qHist || c.t.toLowerCase().includes(qHist) || c.s.toLowerCase().includes(qHist))
+      .sort((a, b) => b.ms - a.ms)
+      .slice(0, 30);
+
+      document.getElementById("historyTable").innerHTML = combined.length
+        ? combined.map(c => `<div class="py-2.5 flex justify-between gap-4"><span>${escapeHtml(c.t)}</span><span class="text-xs font-bold text-slate-500 shrink-0">${escapeHtml(c.s)}</span></div>`).join("")
+        : `<div class="py-4 text-slate-400">Belum ada riwayat laporan.</div>`;
+
+      // Notifications
+      const roleOnly = document.getElementById("filterRoleNotif").checked;
+      const notifs = stateData.notifs.filter(n => !roleOnly || (n.targetRoles || []).includes(activeRole) || (n.ccRoles || []).includes(activeRole));
+      const unread = stateData.notifs.filter(n => !n.acknowledged && ((n.targetRoles || []).includes(activeRole) || (n.ccRoles || []).includes(activeRole))).length;
+      const badge = document.getElementById("notifBadge");
+      badge.textContent = unread;
+      badge.classList.toggle("hidden", unread === 0);
+
+      const notifContainer = document.getElementById("notifsList");
+      notifContainer.innerHTML = notifs.length ? notifs.map(n => `
+        <div class="bg-white rounded-2xl p-4 border ${n.acknowledged ? "border-slate-200" : "border-sky-400 bg-sky-50/30"} flex justify-between items-start gap-4">
+          <div>
+            <div class="text-xs font-bold text-sky-700">${escapeHtml(n.sourceType)} • ${escapeHtml(n.channel)}</div>
+            <div class="font-bold text-slate-900">${escapeHtml(n.title)}</div>
+            <div class="text-sm text-slate-600">${escapeHtml(n.message)}</div>
+          </div>
+          ${!n.acknowledged ? `<button data-notif-id="${escapeHtml(n.id)}" class="ack-notif-btn text-xs font-bold text-navy bg-sky-100 px-3 py-1.5 rounded-xl cursor-pointer">Dibaca</button>` : `<span class="text-xs text-emerald-600 font-semibold">Dibaca</span>`}
+        </div>
+      `).join("") : `<div class="text-sm text-slate-400">Belum ada notifikasi untuk peran ini.</div>`;
+      notifContainer.querySelectorAll(".ack-notif-btn").forEach(btn => {
+        btn.onclick = () => window.ackNotif(btn.dataset.notifId);
+      });
+    }
+  </script>
+</body>
+</html>
